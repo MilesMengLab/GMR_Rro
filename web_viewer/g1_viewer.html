@@ -1,0 +1,276 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MuJoCo | g1_mocap · Web</title>
+<style>
+*{box-sizing:border-box}body{--head:#932f30;--panel:#191919;--bar:#986498;--track:#4d334d;--button:#966;--check:#6666b3;--select:#436666;margin:0;display:flex;height:100dvh;background:#000;color:white;font:14px Arial,sans-serif;overflow:hidden}
+body.orange{--head:#505050;--panel:#262626;--bar:#cb8138;--track:#554433;--button:#84572e;--check:#cf7b28;--select:#665543}
+aside{flex:0 0 clamp(222px,19vw,302px);background:#404040;overflow-y:auto;padding:5px;scrollbar-width:thin;scrollbar-color:#222 #444}
+details{background:var(--panel);margin-bottom:5px;border-radius:5px;overflow:hidden}
+summary{background:linear-gradient(var(--head),var(--panel));cursor:pointer;list-style:none;padding:6px 9px;font-weight:600;user-select:none}
+summary:after{content:'▶';float:right;color:#bbb;font-size:.85em}details[open]>summary:after{content:'▼'}
+section{padding:3px 6px 7px;display:grid;gap:4px}
+label,.row{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:22px}
+.row>*{flex:1}button,select,input{font:inherit;color:white;cursor:pointer}button,select{padding:4px;border:0;border-radius:4px;background:var(--button)}select{background:var(--select);min-width:52%}button:hover{filter:brightness(1.3)}
+input[type=checkbox]{accent-color:var(--check);width:17px;height:17px;margin:2px}
+input[type=range]{appearance:none;margin:0;width:100%;height:22px;background:linear-gradient(to right,var(--bar) var(--fill,0%),var(--track) var(--fill,0%));border-radius:3px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:2px;height:21px;background:#eee}
+.slider{position:relative;display:flex}.slider span{pointer-events:none;position:absolute;inset:0 6px;display:flex;justify-content:space-between;align-items:center;font-size:.9em;text-shadow:0 1px 2px black}
+small{font:inherit;color:#bbb}h4{margin:1px 0;background:linear-gradient(#414141,#252525);font-weight:400;padding:3px 6px}
+main{flex:1;min-width:0;position:relative}canvas{display:block}pre,.badge{position:absolute;padding:6px 9px;margin:0;background:#0009;pointer-events:none;font:14px/1.4 monospace}
+#status{top:6px;left:6px}#info{bottom:6px;left:6px}#help{right:6px;top:6px}#time{bottom:6px;right:6px}
+[hidden]{display:none!important}#joints{gap:3px}#joints input{height:21px}
+@media(max-width:950px){aside{flex-basis:202px}body{font-size:12px}pre,.badge{font-size:11px}}
+ .fold{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:68px;background:#162431cc;border:1px solid #ffffff55;font:26px/1 Arial;z-index:4;touch-action:manipulation}
+.fold:hover,.fold:focus-visible{background:#334d63}
+#menu{left:0;border-radius:0 7px 7px 0}#jointmenu{right:0;border-radius:7px 0 0 7px}
+@media(max-width:680px){aside{position:absolute;top:40px;bottom:0;width:min(230px,90vw);z-index:3}#right{right:0}#left{left:0}.fold{top:0;transform:none;width:38px;height:38px}#status{left:42px}#help{top:42px}}
+</style>
+<aside id="left">
+<details><summary>File</summary><section><div class="row"><button id="xml">Save XML</button><button id="save">Save pose</button></div><button id="reload">Reload model</button></section></details>
+<details><summary>Option</summary><section><label>Color<select id="theme"><option>Standard</option><option>Orange</option></select></label><label>Font<select id="font"><option>12</option><option selected>14</option><option>16</option><option>18</option></select></label><label>Help [F1]<input type="checkbox" id="showhelp"></label><label>Info [F2]<input type="checkbox" checked id="showinfo"></label><button id="panels">Hide panels [Tab]</button></section></details>
+<details open><summary>Simulation</summary><section>
+<div class="row"><button id="run">Pause</button><button id="reset">Reset</button></div>
+<div class="row"><button id="prev">◀ Back</button><button id="next">Step ▶</button></div>
+<label>Speed<select id="speed"><option value=".1">10%</option><option value=".25">25%</option><option value=".5">50%</option><option selected value="1">100%</option><option value="2">200%</option></select></label>
+<label>Loop<input id="loop" type="checkbox" checked></label>
+<h4>History</h4><div class="slider"><input type="range" id="seek" min="0" value="0"><span id="counter"></span></div></section></details>
+<details><summary>Watch</summary><section><label>Field<select id="field"><option>qpos</option><option>xpos</option></select></label><label>Index<input id="idx" type="number" min="0" max="35" value="0" style="background:#665;width:52%"></label><output id="watch"></output></section></details>
+<details><summary>Physics</summary><section id="physics"></section></details>
+<details open><summary>Rendering</summary><section>
+<label>Camera<select id="camera"><option>Tracking</option><option>Free</option><option>Front</option><option>Side</option><option>Top</option></select></label>
+<label>Label<select id="labels"><option>None</option><option>Body</option><option>Joint</option></select></label>
+<label>Frame<select id="frame"><option>None</option><option>World</option><option>Body</option></select></label>
+<button id="home">Reset camera [Esc]</button>
+<h4>Flags</h4>
+<label>Shadow<input id="shadow" type="checkbox" checked></label><label>Fog<input id="fog" type="checkbox"></label><label>Wireframe<input id="wire" type="checkbox"></label><label>Transparent<input id="trans" type="checkbox"></label>
+</section></details>
+<details><summary>Visualization</summary><section><label title="Shift the root vertically to put the lowest sole on the floor">Ground feet<input id="ground" type="checkbox"></label><label>Floor<input id="floor" checked type="checkbox"></label><label>Grid<input id="grid" type="checkbox"></label><label>Joint axes<input id="axes" type="checkbox"></label><label>Orthographic<input id="ortho" type="checkbox"></label><label>Follow pelvis<input id="follow" checked type="checkbox"></label></section></details>
+<details><summary>Group enable</summary><section id="groups"></section></details>
+</aside>
+<main><button class="fold" id="menu" aria-controls="left">‹</button><button class="fold" id="jointmenu" aria-controls="right">›</button><div class="badge" id="status">Loading g1_mocap …</div><pre id="info"></pre><div class="badge" id="time"></div><pre id="help" hidden>Space     Play / pause
+← →       Step
+Tab       Panels
+Shift Tab Right panel
+Esc       Reset camera
+F1 / F2   Help / info
+Left drag Rotate
+Right     Move
+Wheel     Zoom
+Double click   Focus body</pre></main>
+<aside id="right"><details open><summary>Joint</summary><section id="joints"><button id="restore">Restore motion pose</button></section></details>
+<details><summary>Control</summary><section>Reference motion · qpos<br><small>No actuator commands in this clip.</small></section></details></aside>
+
+<script type=importmap>{"imports":{"three":"/three.module.min.js?v=AUTO"}}</script>
+<script type=module>
+const $=id=>document.getElementById(id),on=(id,fn)=>$(id).onchange=fn,click=(id,fn)=>$(id).onclick=fn,box=document.querySelector('main');
+try{
+const status=$('status');
+let failed=false;
+const tasks=new Set(['渲染组件','相机','模型信息','机器人模型','动作数据']);
+function progress(){
+ if(failed)return;
+ status.textContent=tasks.size?'正在加载 '+[...tasks].join('、')+' …':'正在创建三维场景 …';
+}
+progress();
+async function load(label,fn){
+ for(let attempt=0;attempt<2;attempt++){
+  const ctrl=new AbortController();
+  let timer;
+  try{
+   const limit=new Promise((_,reject)=>{timer=setTimeout(()=>{ctrl.abort();reject(Error('超时'))},30000)});
+   const result=await Promise.race([fn(ctrl.signal,attempt),limit]);
+   tasks.delete(label);progress();return result
+  }catch(e){
+   if(attempt)failed=true;
+   if(attempt)throw Error(label+'加载失败，确认远程终端的查看器仍在运行后刷新页面。'+e.message);
+   await new Promise(done=>setTimeout(done,600))
+  }finally{clearTimeout(timer)}
+ }
+}
+function get(label,url,json=false){
+ return load(label,async signal=>{
+  const res=await fetch(url,{signal});
+  if(!res.ok)throw Error('HTTP '+res.status);
+  return json?res.json():res.arrayBuffer()
+ })
+}
+const [T,{OrbitControls},meta,buf,raw]=await Promise.all([
+ load('渲染组件',()=>import('three')),
+ load('相机',()=>import('/OrbitControls.js?v=AUTO')),
+ get('模型信息','/meta?v=AUTO',true),
+ get('机器人模型','/model?v=AUTO'),
+ get('动作数据','/poses?v=AUTO')
+]);
+const data=new Float32Array(raw),scene=new T.Scene(),persp=new T.PerspectiveCamera(45,1,.01,100),ortho=new T.OrthographicCamera(-1,1,1,-1,.01,100);
+let cam=persp;
+const renderer=new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;box.append(renderer.domElement);
+for(const c of [persp,ortho])c.up.set(0,0,1);
+let controls=new OrbitControls(cam,renderer.domElement);
+const sky=document.createElement('canvas');sky.width=2;sky.height=512;
+const skyCtx=sky.getContext('2d'),grad=skyCtx.createLinearGradient(0,0,0,512);
+grad.addColorStop(0,'#4d80b3');grad.addColorStop(1,'#b7d2e3');
+skyCtx.fillStyle=grad;skyCtx.fillRect(0,0,2,512);
+scene.background=new T.CanvasTexture(sky);scene.background.colorSpace=T.SRGBColorSpace;
+const fog=new T.Fog(0x9bbdd6,25,60);scene.fog=null;
+const sun=new T.DirectionalLight(0xfffaf3,2.25);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-1.8,right:1.8,top:1.8,bottom:-1.8,near:.1,far:12});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.004;
+const light=new T.DirectionalLight(0xe0edff,1.05);scene.add(sun,sun.target,light,light.target,new T.AmbientLight(0xffffff,1.03));
+const tile=document.createElement('canvas');tile.width=tile.height=256;const ctx=tile.getContext('2d');
+ctx.fillStyle='#334d66';ctx.fillRect(0,0,256,256);ctx.fillStyle='#1a334d';ctx.fillRect(0,0,128,128);ctx.fillRect(128,128,128,128);
+ctx.strokeStyle='#cccccc';ctx.lineWidth=1;ctx.strokeRect(0,0,256,256);
+const tex=new T.CanvasTexture(tile);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(50,50);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+const floor=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshStandardMaterial({map:tex,roughness:.85}));floor.receiveShadow=true;
+const grid=new T.GridHelper(40,80,0x83acbb,0x698597);grid.rotation.x=Math.PI/2;grid.position.z=.002;grid.visible=false;
+const world=new T.AxesHelper(.5);world.visible=false;scene.add(floor,grid,world);
+const root=new T.Group(),bodies=[root],joints=[],axes=[],frames=[],labels=[],parts=[];
+scene.add(root);
+function label(text){
+ const c=document.createElement('canvas');c.width=384;c.height=40;const x=c.getContext('2d');x.fillStyle='#0009';x.fillRect(0,0,384,40);x.fillStyle='white';x.font='24px Arial';x.textAlign='center';x.fillText(text,192,28);
+ const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));sp.scale.set(.42,.044,1);sp.renderOrder=5;sp.visible=false;return sp
+}
+for(const [i,b] of meta.bodies.entries()){
+ if(!i)continue;
+ const g=new T.Group();bodies.push(g);bodies[b.parent].add(g);g.position.fromArray(b.pos);g.quaternion.fromArray(b.quat);
+ const ax=new T.AxesHelper(.08);ax.visible=false;g.add(ax);frames.push(ax);
+ for(const [type,text] of [['Body',b.name],['Joint',b.joint]])if(text){const l=label(text);g.add(l);labels.push([type,l])}
+ if(!b.joint)continue;
+ const axis=new T.Vector3(...b.axis),arrow=new T.ArrowHelper(axis,new T.Vector3(),.12,0x30ceff,.026,.015);arrow.visible=false;g.add(arrow);axes.push(arrow);
+ const row=document.createElement('div');row.className='slider';row.title=b.joint+' (rad)';
+ row.innerHTML='<input type=range step="0.001" min="'+b.limits[0]+'" max="'+b.limits[1]+'"><span>'+b.joint.replace(/_joint$/,'')+'<output></output></span>';
+ $('joints').append(row);
+ const input=row.firstChild;input.setAttribute('aria-label',b.joint);
+ input.oninput=()=>{play(false);edits.set(b.index,+input.value)};
+ joints.push({g,b,axis,input,out:row.querySelector('output'),base:g.quaternion.clone()});
+}
+let off=0;
+for(const [nv,nf,c,id] of meta.meshes){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(buf,off,nv*3),3));off+=nv*12;
+ g.setIndex(new T.BufferAttribute(new Uint32Array(buf,off,nf*3),1));off+=nf*12;g.computeVertexNormals();
+ const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:new T.Color(...c).convertSRGBToLinear(),roughness:.49,metalness:.12,side:T.DoubleSide}));
+ mesh.castShadow=mesh.receiveShadow=true;mesh.userData.id=id;bodies[id].add(mesh);parts.push(mesh);
+}
+const q=new Float64Array(36),edits=new Map(),r=new T.Quaternion(),target=new T.Vector3(),delta=new T.Vector3();
+const modelTitle=meta.robot+' · '+meta.model+' · '+meta.dof+' DoF';
+document.title=modelTitle;
+$('status').title=meta.xml+' | Motion: '+meta.name;
+const soles=parts.filter(p=>meta.feet.includes(p.userData.id));
+function soleHeight(){
+ let z=Infinity;
+ for(const foot of soles){
+   foot.updateWorldMatrix(true,false);
+   const e=foot.matrixWorld.elements,v=foot.geometry.attributes.position.array;
+   for(let i=0;i<v.length;i+=3)z=Math.min(z,e[2]*v[i]+e[6]*v[i+1]+e[10]*v[i+2]+e[14]);
+ }
+ return z;
+}
+function pose(t){
+ const k=Math.floor(t),f=t-k,a=k*36,b=Math.min(k+1,meta.count-1)*36;
+ for(let j=0;j<36;j++)q[j]=edits.get(j)??(data[a+j]*(1-f)+data[b+j]*f);
+ bodies[1].position.fromArray(q);bodies[1].quaternion.set(data[a+4],data[a+5],data[a+6],data[a+3]).normalize().slerp(r.set(data[b+4],data[b+5],data[b+6],data[b+3]).normalize(),f);
+ for(const j of joints)j.g.quaternion.copy(j.base).multiply(r.setFromAxisAngle(j.axis,q[j.b.index]-j.b.ref));
+ if($('ground').checked){
+   const dz=soleHeight();
+   if(Number.isFinite(dz))bodies[1].position.z=q[2]-=dz;
+ }
+}
+$('ground').checked=false;
+let err=0;
+for(const check of meta.checks){
+ pose(check.k);root.updateMatrixWorld(true);
+ bodies.forEach((g,i)=>{const e=g.matrixWorld.elements;
+ for(let j=0;j<3;j++){err=Math.max(err,Math.abs(e[12+j]-check.pos[i][j]));for(let h=0;h<3;h++)err=Math.max(err,Math.abs(e[h*4+j]-check.mat[i][3*j+h]))}});
+}
+if(!(err<.00001))throw Error('Pose mismatch '+err);
+document.body.dataset.fk=err.toExponential(2);
+// Leave unknown motions, including jumps, unmodified by default.
+$('ground').checked=meta.name==='boxing'&&soles.length===2;
+pose(0);target.copy(bodies[1].position);
+function resize(){const w=box.clientWidth||1,h=box.clientHeight||1;persp.aspect=w/h;ortho.left=-w/h;ortho.right=w/h;for(const c of [persp,ortho])c.updateProjectionMatrix();renderer.setSize(w,h)}
+new ResizeObserver(resize).observe(box);resize();
+function home(mode='Tracking'){
+ $('camera').value=mode;$('follow').checked=mode==='Tracking';
+ const v=({Front:[2.35,0,.1],Side:[0,-2.35,.1],Top:[.001,0,2.7]})[mode]||[2.24,-1.35,.5];
+ controls.target.copy(target);controls.target.z-=.12;cam.position.copy(controls.target).add(new T.Vector3(...v));cam.zoom=1;cam.updateProjectionMatrix();controls.minDistance=.15;controls.maxDistance=20;controls.maxPolarAngle=Math.PI*.51;controls.update()
+}
+home();click('home',()=>home());on('camera',()=>home($('camera').value));
+on('ortho',()=>{const old=cam;cam=$('ortho').checked?ortho:persp;controls.dispose();controls=new OrbitControls(cam,renderer.domElement);home($('camera').value)});
+on('follow',()=>{$('camera').value=$('follow').checked?'Tracking':'Free'});
+renderer.domElement.ondblclick=e=>{
+ const bounds=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();
+ ray.setFromCamera(new T.Vector2(2*(e.clientX-bounds.left)/bounds.width-1,1-2*(e.clientY-bounds.top)/bounds.height),cam);
+ const hit=ray.intersectObjects(parts,false).find(x=>x.object.visible);
+ if(hit){controls.target.copy(hit.point);controls.update();$('follow').checked=false;$('camera').value='Free'}
+};
+on('shadow',()=>sun.castShadow=$('shadow').checked);on('fog',()=>scene.fog=$('fog').checked?fog:null);
+on('wire',()=>parts.forEach(p=>p.material.wireframe=$('wire').checked));
+on('trans',()=>parts.forEach(p=>{p.material.transparent=$('trans').checked;p.material.opacity=p.material.transparent?.45:1;p.material.needsUpdate=true}));
+on('floor',()=>floor.visible=$('floor').checked);on('grid',()=>grid.visible=$('grid').checked);
+on('labels',()=>labels.forEach(([type,l])=>l.visible=$('labels').value===type));
+on('frame',()=>{world.visible=$('frame').value==='World';frames.forEach(x=>x.visible=$('frame').value==='Body')});
+on('axes',()=>axes.forEach(x=>x.visible=$('axes').checked));
+for(const [name,low,high] of [['Pelvis',1,1],['Left leg',2,9],['Right leg',10,16],['Torso',17,22],['Left arm',23,30],['Right arm',31,38]]){
+ const l=document.createElement('label');l.innerHTML=name+'<input type="checkbox" checked>';l.onchange=()=>{for(const p of parts)if(p.userData.id>=low&&p.userData.id<=high)p.visible=l.lastChild.checked};$('groups').append(l)
+}
+$('physics').innerHTML='<small>Model parameters · read only</small><label>Timestep <span>'+meta.dt+' s</span></label><label>Gravity <span>'+meta.gravity.join(' ')+'</span></label><label>Actuators <span>'+meta.nu+'</span></label>';
+let t=0,playing=true,last=performance.now(),tick=last,n=0,fps=0,ui=0;
+function play(value){playing=value;if(value)edits.clear();$('run').textContent=playing?'Pause':'Run'}
+function move(v){play(false);edits.clear();t=Math.max(0,Math.min(meta.count-1,Math.round(v)))}
+$('seek').max=meta.count-1;$('seek').oninput=()=>move(+$('seek').value);
+click('run',()=>play(!playing));click('prev',()=>move(t-1));click('next',()=>move(t+1));click('reset',()=>{move(0);pose(0);target.copy(bodies[1].position);home()});click('restore',()=>edits.clear());
+function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
+click('xml',()=>download('/xml','g1_mocap_29dof.xml'));click('save',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({frame:t,qpos:Array.from(q)})]));download(url,'pose.json');setTimeout(()=>URL.revokeObjectURL(url),1000)});
+click('reload',()=>location.reload());on('font',()=>document.body.style.fontSize=$('font').value+'px');on('theme',()=>document.body.classList.toggle('orange',$('theme').value==='Orange'));
+on('showinfo',()=>$('info').hidden=!$('showinfo').checked);on('showhelp',()=>$('help').hidden=!$('showhelp').checked);
+const narrow=matchMedia('(max-width:680px)');
+function syncPanels(){
+ for(const [panel,id,name,arrow,back] of [['left','menu','左侧设置','‹','›'],['right','jointmenu','右侧关节','›','‹']]){
+   const closed=$(panel).hidden,btn=$(id);
+   btn.textContent=closed?back:arrow;
+   btn.title=(closed?'展开':'收起')+name;
+   btn.setAttribute('aria-label',btn.title);
+   btn.setAttribute('aria-expanded',String(!closed));
+ }
+}
+function fold(side){
+ $(side).hidden=!$(side).hidden;
+ if(narrow.matches&&!$(side).hidden)$(side==='left'?'right':'left').hidden=true;
+ syncPanels();
+}
+function panels(){
+ const hide=!$('left').hidden||!$('right').hidden;
+ $('left').hidden=hide;
+ $('right').hidden=hide||narrow.matches;
+ syncPanels();
+}
+click('panels',panels);click('menu',()=>fold('left'));click('jointmenu',()=>fold('right'));
+if(narrow.matches)panels();else syncPanels();
+narrow.onchange=()=>{if(narrow.matches)$('right').hidden=true;syncPanels()};
+window.onkeydown=e=>{
+ if(e.target.type==='number'||e.altKey||e.metaKey||e.ctrlKey)return;
+ const fn={Space:()=>play(!playing),ArrowLeft:()=>move(t-1),ArrowRight:()=>move(t+1),Escape:()=>home(),F1:()=>$('showhelp').click(),F2:()=>$('showinfo').click(),Tab:e.shiftKey?()=>fold('right'):panels}[e.code];
+ if(fn){e.preventDefault();fn()}
+};
+function slider(el,v){el.value=v;el.style.setProperty('--fill',100*(+el.value-el.min)/(el.max-el.min)+'%')}
+function draw(now){
+ if(playing){t+=Math.min(150,now-last)*meta.fps*Number($('speed').value)/1000;if(t>=meta.count){if($('loop').checked)t%=meta.count;else move(meta.count-1)}}
+ last=now;pose(t);
+ delta.subVectors(bodies[1].position,target);target.copy(bodies[1].position);
+ if($('follow').checked){controls.target.add(delta);cam.position.add(delta)}
+ controls.update();sun.target.position.copy(target);sun.position.copy(target).add(delta.set(2,-2,5));light.position.copy(cam.position);light.target.position.copy(target);
+ renderer.render(scene,cam);
+ n++;if(now-tick>=500){fps=Math.round(n*1000/(now-tick));tick=now;n=0}
+ if(now-ui>=50||!ui){
+ ui=now;
+ $('status').textContent=modelTitle;
+ $('info').textContent='Time   '+(t/meta.fps).toFixed(3)+'\nFPS    '+fps+'\nFrame  '+Math.floor(t)+'\nBodies '+bodies.length;
+ $('time').textContent=(playing?'':edits.size?'Joint preview · ':'Paused · ')+'MuJoCo '+meta.version+' · WebGL';
+ document.body.dataset.sole=soleHeight().toFixed(7);
+ slider($('seek'),Math.floor(t));$('counter').textContent=Math.floor(t)+' / '+(meta.count-1);
+ const idx=Math.floor(+$('idx').value);
+ $('watch').textContent=$('field').value==='qpos'?q[idx]?.toFixed(6)??'—':bodies[idx]?.getWorldPosition(delta).toArray().map(x=>x.toFixed(4)).join(' ')??'—';
+ if(!$('right').hidden)for(const j of joints){const v=q[j.b.index];slider(j.input,v);j.out.textContent=v.toFixed(2)}
+ }
+ requestAnimationFrame(draw)
+}
+draw(last)
+}catch(e){$('status').textContent='Error: '+e.message;console.error(e)}
+</script></html>

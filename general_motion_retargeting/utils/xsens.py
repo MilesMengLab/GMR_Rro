@@ -1,9 +1,7 @@
 import numpy as np
 
 import general_motion_retargeting.utils.lafan_vendor.utils as utils
-from general_motion_retargeting.utils.xsens_vendor.bvh_edit.CurveEditor import (
-    OffsetManager,
-)
+from pathlib import Path
 from general_motion_retargeting.utils.xsens_vendor.BVHParser import Anim, BVHParser
 
 
@@ -14,15 +12,18 @@ def bvh_parse(args):
     rotations, positions = parser.parse(
         bvh_text, start=args.start, end=args.end, reset_to_zero=args.reset_to_zero
     )
-    offset_manager = OffsetManager(default_path="offsets.json")
-    loaded_offsets = offset_manager.load_offsets()
-    offsets = offset_manager.parse_to_window_format(parser.names, loaded_offsets)
-    new_rotations = np.zeros_like(rotations)
-    joint_offset = np.zeros((new_rotations.shape[1], 3))
-    for i in range(new_rotations.shape[1]):
-        for j in range(3):
-            joint_offset[i, j] = offsets[(i, j)]
-    new_rotations = rotations + joint_offset
+    new_rotations = rotations
+    if Path("offsets.json").is_file():
+        from general_motion_retargeting.utils.xsens_vendor.bvh_edit.CurveEditor import OffsetManager
+        offset_manager = OffsetManager(default_path="offsets.json")
+        loaded_offsets = offset_manager.load_offsets()
+        offsets = offset_manager.parse_to_window_format(parser.names, loaded_offsets)
+        new_rotations = np.zeros_like(rotations)
+        joint_offset = np.zeros((new_rotations.shape[1], 3))
+        for i in range(new_rotations.shape[1]):
+            for j in range(3):
+                joint_offset[i, j] = offsets[(i, j)]
+        new_rotations = rotations + joint_offset
     positions = np.copy(parser.positions)
     _quats, _positions, _offsets, _parents = parser._MOTION_data_post_processing(
         new_rotations, positions, reset_to_zero=True
