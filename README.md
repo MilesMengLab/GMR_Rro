@@ -1,5 +1,7 @@
 # GMR: General Motion Retargeting
 
+[中文指南 · 宇树 G1 网页回放：安装、启动与切换动作](web_viewer/README.md)
+
   <a href="https://arxiv.org/abs/2505.02833">
     <img src="https://img.shields.io/badge/paper-arXiv%3A2505.02833-b31b1b.svg" alt="arXiv Paper"/>
   </a> <a href="https://arxiv.org/abs/2510.02252">
