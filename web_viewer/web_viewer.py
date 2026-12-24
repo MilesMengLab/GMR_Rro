@@ -18,7 +18,7 @@ model_path=ROOT / "assets/unitree_g1/g1_mocap_29dof.xml"
 model = mj.MjModel.from_xml_path(str(model_path))
 assert q.shape[1] == model.nq and np.isfinite(q).all()
 data = mj.MjData(model)
-lib=Path.home()/'gmr_web_lib'
+lib = Path(__file__).resolve().parent / 'static'
 ids=np.where((model.geom_group==1)&(model.geom_type==mj.mjtGeom.mjGEOM_MESH))[0]
 from scipy.spatial.transform import Rotation
 assert np.allclose(model.jnt_pos,0) and np.all(model.jnt_type[1:]==3)
